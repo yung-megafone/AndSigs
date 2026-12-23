@@ -85,7 +85,7 @@ fun SignalCard(
                 }
             }
             Column(
-                horizontalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(end = 4.dp)
             ) {
                 Icon(
