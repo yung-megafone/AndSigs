@@ -14,21 +14,26 @@ class OpenSophiaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        createWatchlistChannel()
+        createChannels()
     }
 
-    private fun createWatchlistChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                WATCHLIST_CHANNEL_ID,
-                "Watchlist alerts",
-                NotificationManager.IMPORTANCE_HIGH
+    private fun createChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val mgr = getSystemService(NotificationManager::class.java)
+        mgr.createNotificationChannel(
+            NotificationChannel(
+                WATCHLIST_CHANNEL_ID, "Watchlist alerts", NotificationManager.IMPORTANCE_HIGH
             ).apply { description = "Fires when a watched signal reappears" }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
+        )
+        mgr.createNotificationChannel(
+            NotificationChannel(
+                SCAN_CHANNEL_ID, "Scanning", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Ongoing while OpenSophia is scanning" }
+        )
     }
 
     companion object {
         const val WATCHLIST_CHANNEL_ID = "watchlist"
+        const val SCAN_CHANNEL_ID = "scanning"
     }
 }

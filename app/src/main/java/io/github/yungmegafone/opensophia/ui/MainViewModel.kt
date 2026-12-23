@@ -17,6 +17,7 @@ import io.github.yungmegafone.opensophia.data.MatchType
 import io.github.yungmegafone.opensophia.data.WatchEntity
 import io.github.yungmegafone.opensophia.export.Exporter
 import io.github.yungmegafone.opensophia.model.Observation
+import io.github.yungmegafone.opensophia.scan.ScanService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,8 +73,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun startScan() = coordinator.start(viewModelScope)
-    fun stopScan() = coordinator.stop()
+    fun startScan() = ScanService.start(getApplication())
+    fun stopScan() = ScanService.stop(getApplication())
 
     fun clear() {
         coordinator.clear()
