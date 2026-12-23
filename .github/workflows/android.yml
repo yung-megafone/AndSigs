@@ -14,13 +14,15 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest ships a full Android SDK (ANDROID_SDK_ROOT set, licenses
+      # accepted); AGP pulls any missing platform/build-tools itself. No separate
+      # setup-android step needed — and the legacy one breaks on the removed
+      # 'tools' package.
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
