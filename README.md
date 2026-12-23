@@ -67,6 +67,30 @@ BleScanner  ─┘                                           │
 - RSSI-trend / proximity view; signal mapping tied to GPS tracks.
 - Asset-based OUI loader + periodic refresh.
 
+## Release builds (signed APK in CI)
+
+`.github/workflows/release.yml` builds `assembleRelease` on any `v*` tag (or manual
+run) and uploads the APK; tagged builds also attach it to a GitHub Release. Without
+signing secrets it falls back to the debug key, so it still produces an installable
+APK. To sign with your own key:
+
+```bash
+# 1. Generate a keystore (keep it + the passwords private; never commit them)
+keytool -genkeypair -v -keystore release.jks -alias opensophia \
+  -keyalg RSA -keysize 2048 -validity 10000
+
+# 2. Base64-encode it (Linux: -w0; macOS: `base64 release.jks`)
+base64 -w0 release.jks > release.jks.b64
+
+# 3. Add the four secrets to the repo
+gh secret set RELEASE_KEYSTORE_BASE64 -R yung-megafone/AndSigs < release.jks.b64
+gh secret set RELEASE_STORE_PASSWORD  -R yung-megafone/AndSigs
+gh secret set RELEASE_KEY_ALIAS       -R yung-megafone/AndSigs   # e.g. opensophia
+gh secret set RELEASE_KEY_PASSWORD    -R yung-megafone/AndSigs
+```
+
+Then push a tag (`git tag v0.1.0 && git push origin v0.1.0`) to cut a signed release.
+
 ## Responsible use
 
 OpenSophia observes wireless information your phone can already see. A vendor or

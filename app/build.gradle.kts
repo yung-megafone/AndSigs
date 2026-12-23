@@ -5,6 +5,12 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Release signing is driven by env vars (set from GitHub Secrets in CI). When they
+// aren't present we fall back to the debug key, so `assembleRelease` still produces an
+// installable (debug-signed) APK and CI stays green without secrets. See README.
+val releaseStorePath: String? = System.getenv("RELEASE_KEYSTORE")
+val hasReleaseSigning: Boolean = releaseStorePath != null && file(releaseStorePath).exists()
+
 android {
     namespace = "io.github.yungmegafone.opensophia"
     compileSdk = 35
@@ -18,6 +24,17 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStorePath!!)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -25,6 +42,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {
