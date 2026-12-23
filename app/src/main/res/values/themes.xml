@@ -1,0 +1,4 @@
+<resources>
+    <!-- Compose drives all UI; this is just a valid no-action-bar app theme. -->
+    <style name="Theme.OpenSophia" parent="Theme.Material3.DayNight.NoActionBar" />
+</resources>
