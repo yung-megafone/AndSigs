@@ -55,7 +55,7 @@ BleScanner  ─┘                                           │
 
 | Seed file | Replace with |
 | --- | --- |
-| `classify/OuiDatabase.kt` | IEEE OUI registry (`standards-oui.ieee.org/oui/oui.csv`), shipped as an asset and parsed on first run |
+| `app/src/main/assets/oui.csv` | drop in the full IEEE OUI registry (`standards-oui.ieee.org/oui/oui.csv`); parsed on first launch over the seed |
 | `classify/CompanyIds.kt` | Bluetooth SIG assigned company identifiers |
 | `classify/Classifier.kt` `KEYWORD_RULES` | your own curated equipment/vendor rules |
 

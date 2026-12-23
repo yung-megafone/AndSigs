@@ -1,0 +1,6 @@
+Registry,Assignment,Organization Name,Organization Address
+# Sample rows only. Replace this file with the full IEEE OUI registry:
+# https://standards-oui.ieee.org/oui/oui.csv
+MA-L,B827EB,Raspberry Pi Foundation,
+MA-L,DCA632,Raspberry Pi (Trading) Ltd,
+MA-L,00000C,"Cisco Systems, Inc",
