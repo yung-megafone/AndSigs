@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -38,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.yungmegafone.opensophia.data.MatchType
 import io.github.yungmegafone.opensophia.ui.MainViewModel
 import io.github.yungmegafone.opensophia.ui.readScanEnvironment
+import io.github.yungmegafone.opensophia.ui.screens.GraphScreen
 import io.github.yungmegafone.opensophia.ui.screens.ScopeScreen
 import io.github.yungmegafone.opensophia.ui.screens.WatchlistScreen
 import io.github.yungmegafone.opensophia.ui.theme.OpenSophiaTheme
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { SCOPE("Scope"), WATCHLIST("Watchlist") }
+private enum class Tab(val label: String) { SCOPE("Scope"), GRAPH("Graph"), WATCHLIST("Watchlist") }
 
 @Composable
 private fun AppRoot(vm: MainViewModel = viewModel()) {
@@ -83,6 +85,9 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
     val observations by vm.observations.collectAsState()
     val scanning by vm.scanning.collectAsState()
     val watches by vm.watches.collectAsState()
+    val targetId by vm.targetId.collectAsState()
+    val trace by vm.trace.collectAsState()
+    val baseline by vm.baseline.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -92,6 +97,12 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
                     onClick = { tab = Tab.SCOPE },
                     icon = { Icon(Icons.Filled.Radar, null) },
                     label = { Text(Tab.SCOPE.label) }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.GRAPH,
+                    onClick = { tab = Tab.GRAPH },
+                    icon = { Icon(Icons.Filled.ShowChart, null) },
+                    label = { Text(Tab.GRAPH.label) }
                 )
                 NavigationBarItem(
                     selected = tab == Tab.WATCHLIST,
@@ -117,6 +128,17 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
                 onMute = vm::toggleMute,
                 onWatch = { vm.addWatch(it.address, MatchType.ADDRESS, false) },
                 onShare = { shareChooser(context, vm.exportCsv(context)) },
+                modifier = content
+            )
+            Tab.GRAPH -> GraphScreen(
+                observations = observations,
+                targetId = targetId,
+                trace = trace,
+                baseline = baseline,
+                onSelectTarget = vm::selectTarget,
+                onSetBaseline = vm::setBaseline,
+                onClearBaseline = vm::clearBaseline,
+                onClearTrace = vm::clearTrace,
                 modifier = content
             )
             Tab.WATCHLIST -> WatchlistScreen(

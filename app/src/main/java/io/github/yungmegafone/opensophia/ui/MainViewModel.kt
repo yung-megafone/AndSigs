@@ -21,10 +21,21 @@ import io.github.yungmegafone.opensophia.scan.ScanService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** One timestamped RSSI reading for the attenuation graph. */
+data class RssiSample(val t: Long, val rssi: Int)
+
+private const val MAX_SAMPLES = 600
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -52,6 +63,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val alertedKeys = mutableSetOf<String>()
 
+    // --- Attenuation graph state ---
+    private val _targetId = MutableStateFlow<String?>(null)
+    val targetId: StateFlow<String?> = _targetId
+    private val _trace = MutableStateFlow<List<RssiSample>>(emptyList())
+    val trace: StateFlow<List<RssiSample>> = _trace
+    private val _baseline = MutableStateFlow<Int?>(null)
+    val baseline: StateFlow<Int?> = _baseline
+    private var lastSampledAt = 0L
+
     init {
         // Watch-match engine: when a live observation satisfies a watch, alert once.
         viewModelScope.launch {
@@ -71,6 +91,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        startTraceSampling()
     }
 
     fun startScan() = ScanService.start(getApplication())
@@ -109,6 +130,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Exporter.writeAndShare(
             context, Exporter.toDebrief(observations.value), "opensophia_debrief.txt", "text/plain"
         )
+
+    fun selectTarget(id: String?) {
+        _targetId.value = id
+        _trace.value = emptyList()
+        _baseline.value = null
+        lastSampledAt = 0L
+    }
+
+    fun setBaseline() {
+        val values = _trace.value.map { it.rssi }
+        if (values.isNotEmpty()) _baseline.value = values.average().roundToInt()
+    }
+
+    fun clearBaseline() { _baseline.value = null }
+
+    fun clearTrace() {
+        _trace.value = emptyList()
+        lastSampledAt = 0L
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun startTraceSampling() {
+        viewModelScope.launch {
+            _targetId.flatMapLatest { id ->
+                if (id == null) emptyFlow()
+                else coordinator.observations.map { it[id] }.filterNotNull()
+            }.collect { obs ->
+                if (obs.lastSeen != lastSampledAt) {
+                    lastSampledAt = obs.lastSeen
+                    _trace.update { (it + RssiSample(obs.lastSeen, obs.rssi)).takeLast(MAX_SAMPLES) }
+                }
+            }
+        }
+    }
 
     private fun fireAlert(obs: Observation, watch: WatchEntity) {
         val context = getApplication<OpenSophiaApp>()

@@ -38,7 +38,7 @@ BleScanner  ─┘                                           │
 - **data/** — Room-backed watchlist + repository match logic.
 - **export/** — CSV, JSON, and an "AI Debrief" plain-text dump (paste into any LLM —
   no API key needed).
-- **ui/** — MVVM with a dark phosphor "tactical" Compose theme.
+- **ui/** — MVVM with a dark phosphor "tactical" Compose theme. The **Graph** tab samples one selected signal's RSSI over time for attenuation testing.
 
 ## Permission + platform reality
 
@@ -90,6 +90,20 @@ gh secret set RELEASE_KEY_PASSWORD    -R yung-megafone/AndSigs
 ```
 
 Then push a tag (`git tag v0.1.0 && git push origin v0.1.0`) to cut a signed release.
+
+## Measuring attenuation (enclosure testing)
+
+The **Graph** tab turns the phone into a crude dB meter for one signal:
+
+1. Start scanning and pick your target (e.g. your own router) from the dropdown.
+2. With it in the open, tap **Set baseline** — it captures the mean of the current trace.
+3. Put the transmitter in the enclosure (or the phone, depending on your setup) and
+   wait for the reading to settle. The banner shows `baseline → now = N dB attenuation`.
+
+A microwave oven cavity is a ~2.4 GHz Faraday cage, so expect a large drop on Wi-Fi/BLE.
+Remember Wi-Fi RSSI is OS-throttled to ~every 30s — read the settled value, not the first
+sample. Readings are relative (phone-antenna dependent), fine for before/after comparison,
+not calibrated field strength.
 
 ## Responsible use
 
