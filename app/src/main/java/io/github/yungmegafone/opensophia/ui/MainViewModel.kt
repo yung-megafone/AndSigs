@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
 data class RssiSample(val t: Long, val rssi: Int)
 
 private const val MAX_SAMPLES = 600
+private const val MIN_SAMPLE_INTERVAL_MS = 500L
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -71,6 +72,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _baseline = MutableStateFlow<Int?>(null)
     val baseline: StateFlow<Int?> = _baseline
     private var lastSampledAt = 0L
+    private var lastSampleWallMs = 0L
+    private val _strongest = MutableStateFlow(false)
+    val strongest: StateFlow<Boolean> = _strongest
+    private val _trackingLabel = MutableStateFlow<String?>(null)
+    val trackingLabel: StateFlow<String?> = _trackingLabel
 
     init {
         // Watch-match engine: when a live observation satisfies a watch, alert once.
@@ -132,10 +138,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
 
     fun selectTarget(id: String?) {
+        _strongest.value = false
         _targetId.value = id
         _trace.value = emptyList()
         _baseline.value = null
+        _trackingLabel.value = null
         lastSampledAt = 0L
+        lastSampleWallMs = 0L
+    }
+
+    /** Follow whichever signal currently has the highest RSSI. */
+    fun trackStrongest() {
+        _strongest.value = true
+        _targetId.value = null
+        _trace.value = emptyList()
+        _baseline.value = null
+        _trackingLabel.value = null
+        lastSampledAt = 0L
+        lastSampleWallMs = 0L
     }
 
     fun setBaseline() {
@@ -148,20 +168,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearTrace() {
         _trace.value = emptyList()
         lastSampledAt = 0L
+        lastSampleWallMs = 0L
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun startTraceSampling() {
         viewModelScope.launch {
-            _targetId.flatMapLatest { id ->
-                if (id == null) emptyFlow()
-                else coordinator.observations.map { it[id] }.filterNotNull()
-            }.collect { obs ->
-                if (obs.lastSeen != lastSampledAt) {
-                    lastSampledAt = obs.lastSeen
-                    _trace.update { (it + RssiSample(obs.lastSeen, obs.rssi)).takeLast(MAX_SAMPLES) }
+            combine(_targetId, _strongest) { id, strong -> Pair(id, strong) }
+                .flatMapLatest { (id, strong) ->
+                    when {
+                        strong -> coordinator.observations.map { m -> m.values.maxByOrNull { it.rssi } }
+                        id != null -> coordinator.observations.map { it[id] }
+                        else -> emptyFlow<io.github.yungmegafone.opensophia.model.Observation?>()
+                    }.filterNotNull()
                 }
-            }
+                .collect { obs ->
+                    val now = System.currentTimeMillis()
+                    // Strongest mode fires on every scan update (high rate), so throttle it;
+                    // fixed mode is naturally paced by when that device is re-seen.
+                    val accept = if (_strongest.value) {
+                        now - lastSampleWallMs >= MIN_SAMPLE_INTERVAL_MS
+                    } else {
+                        obs.lastSeen != lastSampledAt
+                    }
+                    if (accept) {
+                        lastSampledAt = obs.lastSeen
+                        lastSampleWallMs = now
+                        _trackingLabel.value = obs.name ?: obs.address
+                        _trace.update { (it + RssiSample(now, obs.rssi)).takeLast(MAX_SAMPLES) }
+                    }
+                }
         }
     }
 

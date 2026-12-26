@@ -83,10 +83,10 @@ keytool -genkeypair -v -keystore release.jks -alias opensophia \
 base64 -w0 release.jks > release.jks.b64
 
 # 3. Add the four secrets to the repo
-gh secret set RELEASE_KEYSTORE_BASE64 -R yung-megafone/AndSigs < release.jks.b64
-gh secret set RELEASE_STORE_PASSWORD  -R yung-megafone/AndSigs
-gh secret set RELEASE_KEY_ALIAS       -R yung-megafone/AndSigs   # e.g. opensophia
-gh secret set RELEASE_KEY_PASSWORD    -R yung-megafone/AndSigs
+gh secret set RELEASE_KEYSTORE_BASE64 -R yung-megafone/OpenSophia < release.jks.b64
+gh secret set RELEASE_STORE_PASSWORD  -R yung-megafone/OpenSophia
+gh secret set RELEASE_KEY_ALIAS       -R yung-megafone/OpenSophia   # e.g. opensophia
+gh secret set RELEASE_KEY_PASSWORD    -R yung-megafone/OpenSophia
 ```
 
 Then push a tag (`git tag v0.1.0 && git push origin v0.1.0`) to cut a signed release.
@@ -95,7 +95,8 @@ Then push a tag (`git tag v0.1.0 && git push origin v0.1.0`) to cut a signed rel
 
 The **Graph** tab turns the phone into a crude dB meter for one signal:
 
-1. Start scanning and pick your target (e.g. your own router) from the dropdown.
+1. Start scanning and pick your target from the dropdown — a specific signal (e.g. your
+   router), or **Strongest signal (auto)** to follow whatever is loudest right now.
 2. With it in the open, tap **Set baseline** — it captures the mean of the current trace.
 3. Put the transmitter in the enclosure (or the phone, depending on your setup) and
    wait for the reading to settle. The banner shows `baseline → now = N dB attenuation`.

@@ -88,6 +88,8 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
     val targetId by vm.targetId.collectAsState()
     val trace by vm.trace.collectAsState()
     val baseline by vm.baseline.collectAsState()
+    val strongest by vm.strongest.collectAsState()
+    val trackingLabel by vm.trackingLabel.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -133,9 +135,12 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
             Tab.GRAPH -> GraphScreen(
                 observations = observations,
                 targetId = targetId,
+                strongest = strongest,
+                trackingLabel = trackingLabel,
                 trace = trace,
                 baseline = baseline,
                 onSelectTarget = vm::selectTarget,
+                onTrackStrongest = vm::trackStrongest,
                 onSetBaseline = vm::setBaseline,
                 onClearBaseline = vm::clearBaseline,
                 onClearTrace = vm::clearTrace,

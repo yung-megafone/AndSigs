@@ -45,9 +45,12 @@ private const val DBM_BOTTOM = -100f
 fun GraphScreen(
     observations: List<Observation>,
     targetId: String?,
+    strongest: Boolean,
+    trackingLabel: String?,
     trace: List<RssiSample>,
     baseline: Int?,
     onSelectTarget: (String?) -> Unit,
+    onTrackStrongest: () -> Unit,
     onSetBaseline: () -> Unit,
     onClearBaseline: () -> Unit,
     onClearTrace: () -> Unit,
@@ -64,7 +67,15 @@ fun GraphScreen(
             modifier = Modifier.padding(bottom = 10.dp)
         )
 
-        TargetPicker(observations, target, onSelectTarget)
+        TargetPicker(observations, target, strongest, onSelectTarget, onTrackStrongest)
+        if (strongest) {
+            Text(
+                "Tracking strongest: " + (trackingLabel ?: "waiting\u2026"),
+                style = MaterialTheme.typography.labelSmall,
+                color = Amber,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
 
         val current = trace.lastOrNull()?.rssi
         val min = trace.minOfOrNull { it.rssi }
@@ -149,15 +160,28 @@ fun GraphScreen(
 private fun TargetPicker(
     observations: List<Observation>,
     target: Observation?,
-    onSelect: (String?) -> Unit
+    strongest: Boolean,
+    onSelect: (String?) -> Unit,
+    onTrackStrongest: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val label = target?.let { "${it.name ?: it.address}" } ?: "Select a signal to track"
+    val label = when {
+        strongest -> "\u26a1 Strongest signal (auto)"
+        target != null -> target.name ?: target.address
+        else -> "Select a signal to track"
+    }
     Box(Modifier.fillMaxWidth()) {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(label, color = if (target != null) PhosphorGreen else TextMuted)
+            Text(label, color = if (strongest || target != null) PhosphorGreen else TextMuted)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("\u26a1 Strongest signal (auto)", style = MaterialTheme.typography.bodyMedium) },
+                onClick = {
+                    onTrackStrongest()
+                    expanded = false
+                }
+            )
             if (observations.isEmpty()) {
                 DropdownMenuItem(text = { Text("No signals yet — start scanning") }, onClick = {})
             }
