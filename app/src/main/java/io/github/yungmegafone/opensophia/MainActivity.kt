@@ -90,6 +90,7 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
     val baseline by vm.baseline.collectAsState()
     val strongest by vm.strongest.collectAsState()
     val trackingLabel by vm.trackingLabel.collectAsState()
+    val sortMode by vm.sortMode.collectAsState()
 
     Scaffold(
         bottomBar = {
@@ -122,6 +123,8 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
                 scanning = scanning,
                 permissionsGranted = granted,
                 environment = environment,
+                sortMode = sortMode,
+                onSortChange = vm::setSortMode,
                 onToggleScan = { if (scanning) vm.stopScan() else vm.startScan() },
                 onRequestPermissions = { permissionLauncher.launch(requiredPermissions()) },
                 onOpenLocationSettings = { openSetting(context, Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
@@ -144,6 +147,7 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
                 onSetBaseline = vm::setBaseline,
                 onClearBaseline = vm::clearBaseline,
                 onClearTrace = vm::clearTrace,
+                onExport = { shareChooser(context, vm.exportTrace(context)) },
                 modifier = content
             )
             Tab.WATCHLIST -> WatchlistScreen(

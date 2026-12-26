@@ -35,6 +35,12 @@ import kotlin.math.roundToInt
 /** One timestamped RSSI reading for the attenuation graph. */
 data class RssiSample(val t: Long, val rssi: Int)
 
+enum class SortMode(val label: String) {
+    RECENT("Recent"),
+    STRONGEST("Strong\u2192Weak"),
+    WEAKEST("Weak\u2192Strong")
+}
+
 private const val MAX_SAMPLES = 600
 private const val MIN_SAMPLE_INTERVAL_MS = 500L
 
@@ -47,19 +53,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val scanning: StateFlow<Boolean> = coordinator.scanning
 
     private val muted = MutableStateFlow<Set<String>>(emptySet())
+    private val _sortMode = MutableStateFlow(SortMode.RECENT)
+    val sortMode: StateFlow<SortMode> = _sortMode
+    fun setSortMode(mode: SortMode) { _sortMode.value = mode }
 
     val watches: StateFlow<List<WatchEntity>> =
         repository.watches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Visible list: not-muted, newest/strongest first. */
     val observations: StateFlow<List<Observation>> =
-        combine(coordinator.observations, muted) { map, mutedSet ->
-            map.values
-                .filter { it.id !in mutedSet }
-                .sortedWith(
-                    compareByDescending<Observation> { it.lastSeen }
-                        .thenByDescending { it.rssi }
+        combine(coordinator.observations, muted, _sortMode) { map, mutedSet, sort ->
+            val visible = map.values.filter { it.id !in mutedSet }
+            when (sort) {
+                SortMode.RECENT -> visible.sortedWith(
+                    compareByDescending<Observation> { it.lastSeen }.thenByDescending { it.rssi }
                 )
+                SortMode.STRONGEST -> visible.sortedWith(
+                    compareByDescending<Observation> { it.rssi }.thenByDescending { it.lastSeen }
+                )
+                SortMode.WEAKEST -> visible.sortedWith(
+                    compareBy<Observation> { it.rssi }.thenByDescending { it.lastSeen }
+                )
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val alertedKeys = mutableSetOf<String>()
@@ -158,9 +173,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastSampleWallMs = 0L
     }
 
-    fun setBaseline() {
-        val values = _trace.value.map { it.rssi }
+    /** windowMs = null averages the whole trace; otherwise only the last windowMs. */
+    fun setBaseline(windowMs: Long?) {
+        val samples = _trace.value
+        val chosen = if (windowMs == null) samples else {
+            val cutoff = System.currentTimeMillis() - windowMs
+            samples.filter { it.t >= cutoff }.ifEmpty { samples }
+        }
+        val values = chosen.map { it.rssi }
         if (values.isNotEmpty()) _baseline.value = values.average().roundToInt()
+    }
+
+    fun exportTrace(context: android.content.Context): android.content.Intent {
+        val csv = buildString {
+            append("epoch_ms,rssi_dbm\n")
+            _trace.value.forEach { append(it.t).append(',').append(it.rssi).append('\n') }
+        }
+        return io.github.yungmegafone.opensophia.export.Exporter
+            .writeAndShare(context, csv, "opensophia_trace.csv", "text/csv")
     }
 
     fun clearBaseline() { _baseline.value = null }

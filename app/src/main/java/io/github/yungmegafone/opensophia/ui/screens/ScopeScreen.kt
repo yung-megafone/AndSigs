@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.yungmegafone.opensophia.model.Observation
 import io.github.yungmegafone.opensophia.ui.ScanEnvironment
+import io.github.yungmegafone.opensophia.ui.SortMode
 import io.github.yungmegafone.opensophia.ui.components.SignalCard
 import io.github.yungmegafone.opensophia.ui.theme.AlertRed
 import io.github.yungmegafone.opensophia.ui.theme.Amber
@@ -43,6 +45,8 @@ fun ScopeScreen(
     scanning: Boolean,
     permissionsGranted: Boolean,
     environment: ScanEnvironment,
+    sortMode: SortMode,
+    onSortChange: (SortMode) -> Unit,
     onToggleScan: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenLocationSettings: () -> Unit,
@@ -86,20 +90,41 @@ fun ScopeScreen(
                 } else "Idle. Tap START to begin passive observation."
             )
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            ) {
-                items(observations, key = { it.id }) { obs ->
-                    SignalCard(
-                        obs = obs,
-                        onMute = { onMute(obs.id) },
-                        onWatch = { onWatch(obs) }
-                    )
+            Column(Modifier.fillMaxSize()) {
+                SortBar(sortMode, onSortChange)
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    items(observations, key = { it.id }) { obs ->
+                        SignalCard(
+                            obs = obs,
+                            onMute = { onMute(obs.id) },
+                            onWatch = { onWatch(obs) }
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SortBar(sortMode: SortMode, onSortChange: (SortMode) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text("SORT", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+        SortMode.entries.forEach { mode ->
+            FilterChip(
+                selected = sortMode == mode,
+                onClick = { onSortChange(mode) },
+                label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) }
+            )
         }
     }
 }

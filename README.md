@@ -38,7 +38,7 @@ BleScanner  ─┘                                           │
 - **data/** — Room-backed watchlist + repository match logic.
 - **export/** — CSV, JSON, and an "AI Debrief" plain-text dump (paste into any LLM —
   no API key needed).
-- **ui/** — MVVM with a dark phosphor "tactical" Compose theme. The **Graph** tab samples one selected signal's RSSI over time for attenuation testing.
+- **ui/** — MVVM with a dark phosphor "tactical" Compose theme. The **Scope** list sorts by recency / strongest / weakest; the **Graph** tab samples one signal's RSSI over time (baseline over the last 10s or whole trace), with CSV export, for attenuation testing.
 
 ## Permission + platform reality
 

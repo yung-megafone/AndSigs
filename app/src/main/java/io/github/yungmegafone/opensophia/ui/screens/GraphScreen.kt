@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,6 +39,16 @@ import io.github.yungmegafone.opensophia.ui.theme.PhosphorGreen
 import io.github.yungmegafone.opensophia.ui.theme.TextMuted
 import kotlin.math.roundToInt
 
+private fun bandLabel(obs: Observation): String {
+    val f = obs.frequencyMhz ?: return "BLE"
+    return when {
+        f in 2400..2500 -> "2.4G"
+        f in 4900..5900 -> "5G"
+        f in 5901..7125 -> "6G"
+        else -> "${f}MHz"
+    }
+}
+
 private const val DBM_TOP = -30f
 private const val DBM_BOTTOM = -100f
 
@@ -51,9 +62,10 @@ fun GraphScreen(
     baseline: Int?,
     onSelectTarget: (String?) -> Unit,
     onTrackStrongest: () -> Unit,
-    onSetBaseline: () -> Unit,
+    onSetBaseline: (Long?) -> Unit,
     onClearBaseline: () -> Unit,
     onClearTrace: () -> Unit,
+    onExport: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val target = observations.firstOrNull { it.id == targetId }
@@ -137,13 +149,29 @@ fun GraphScreen(
             )
         }
 
+        var windowMode by remember { mutableStateOf(true) }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(top = 12.dp)
         ) {
-            Button(onClick = onSetBaseline, enabled = trace.isNotEmpty()) { Text("Set baseline") }
+            Text("BASELINE", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            FilterChip(selected = windowMode, onClick = { windowMode = true },
+                label = { Text("last 10s", style = MaterialTheme.typography.labelSmall) })
+            FilterChip(selected = !windowMode, onClick = { windowMode = false },
+                label = { Text("all", style = MaterialTheme.typography.labelSmall) })
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            Button(
+                onClick = { onSetBaseline(if (windowMode) 10_000L else null) },
+                enabled = trace.isNotEmpty()
+            ) { Text("Set") }
             OutlinedButton(onClick = onClearBaseline, enabled = baseline != null) { Text("Clear") }
             OutlinedButton(onClick = onClearTrace, enabled = trace.isNotEmpty()) { Text("Reset") }
+            OutlinedButton(onClick = onExport, enabled = trace.isNotEmpty()) { Text("CSV") }
         }
 
         Text(
@@ -189,7 +217,7 @@ private fun TargetPicker(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            "${obs.name ?: "(no name)"}  \u00b7  ${obs.address}  \u00b7  ${obs.rssi}dBm",
+                            "${obs.name ?: "(no name)"}  \u00b7  ${obs.address}  \u00b7  ${obs.rssi}dBm  \u00b7  ${bandLabel(obs)}",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
