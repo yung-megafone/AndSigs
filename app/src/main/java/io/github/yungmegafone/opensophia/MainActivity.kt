@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -28,10 +28,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.yungmegafone.opensophia.data.MatchType
 import io.github.yungmegafone.opensophia.ui.MainViewModel
+import io.github.yungmegafone.opensophia.ui.readScanEnvironment
 import io.github.yungmegafone.opensophia.ui.screens.ScopeScreen
 import io.github.yungmegafone.opensophia.ui.screens.WatchlistScreen
 import io.github.yungmegafone.opensophia.ui.theme.OpenSophiaTheme
@@ -40,9 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            OpenSophiaTheme { AppRoot() }
-        }
+        setContent { OpenSophiaTheme { AppRoot() } }
     }
 }
 
@@ -53,12 +57,27 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf(Tab.SCOPE) }
     var granted by remember { mutableStateOf(hasScanPermissions(context)) }
+    var environment by remember { mutableStateOf(readScanEnvironment(context)) }
+
+    // Refresh permission + system-toggle state whenever we return to the app
+    // (e.g. after the user flips a setting we pointed them to).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = hasScanPermissions(context)
+                environment = readScanEnvironment(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        granted = result.filterKeys { it in requiredPermissions() }
-            .values.all { it } || hasScanPermissions(context)
+    ) {
+        granted = hasScanPermissions(context)
+        environment = readScanEnvironment(context)
     }
 
     val observations by vm.observations.collectAsState()
@@ -89,10 +108,14 @@ private fun AppRoot(vm: MainViewModel = viewModel()) {
                 observations = observations,
                 scanning = scanning,
                 permissionsGranted = granted,
+                environment = environment,
                 onToggleScan = { if (scanning) vm.stopScan() else vm.startScan() },
                 onRequestPermissions = { permissionLauncher.launch(requiredPermissions()) },
+                onOpenLocationSettings = { openSetting(context, Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+                onOpenBluetoothSettings = { openSetting(context, Settings.ACTION_BLUETOOTH_SETTINGS) },
+                onOpenWifiSettings = { openSetting(context, Settings.ACTION_WIFI_SETTINGS) },
                 onMute = vm::toggleMute,
-                onWatch = { vm.addWatch(it.address, io.github.yungmegafone.opensophia.data.MatchType.ADDRESS, false) },
+                onWatch = { vm.addWatch(it.address, MatchType.ADDRESS, false) },
                 onShare = { shareChooser(context, vm.exportCsv(context)) },
                 modifier = content
             )
@@ -120,13 +143,13 @@ private fun requiredPermissions(): Array<String> = buildList {
 private fun hasScanPermissions(context: Context): Boolean {
     val needed = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(Manifest.permission.BLUETOOTH_SCAN)
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_SCAN)
     }
-    return needed.all {
-        context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-    }
+    return needed.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+}
+
+private fun openSetting(context: Context, action: String) {
+    context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 private fun shareChooser(context: Context, intent: Intent) {
